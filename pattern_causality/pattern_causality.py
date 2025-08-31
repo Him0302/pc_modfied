@@ -538,6 +538,81 @@ class pattern_causality:
         
         return result_df
 
+
+    def pc_uni_multivariate(self,
+                        X: Union[List, np.ndarray, pd.Series],
+                        Y: Union[pd.DataFrame, np.ndarray],
+                        E: int,
+                        tau: int,
+                        metric: str = "euclidean",
+                        h: int = 1,
+                        weighted: bool = False,
+                        relative: bool = True,
+                        plot: bool = True,
+                        verbose: bool = None) -> pd.DataFrame:
+        verbose = self.verbose if verbose is None else verbose
+        if isinstance(Y_multi, np.ndarray):
+            Y_multi = pd.DataFrame(Y_multi)
+        elif isinstance(Y_multi, list):
+            Y_multi = pd.DataFrame(Y_multi)
+        elif isinstance(Y_multi, pd.Series):
+            raise ValueError("Y_multi must be multivariate (multiple columns).")
+
+        if isinstance(X, (list, np.ndarray, pd.Series)):
+            X = pd.Series(X)
+        else:
+            raise ValueError("X must be a 1D array, list, or Series")
+
+        if verbose:
+            self._print_if_verbose(f"\nStarting uni-to-multivariate causality check:", verbose)
+            self._print_if_verbose(f"Comparing univariate X to {Y_multi.shape[1]} variables", verbose)
+
+        results = []
+
+        for col in Y_multi.columns:
+            Y = Y_multi[col].values
+            if fcp(E, tau, h, X) and fcp(E, tau, h, Y):
+                causality = self.pc_lightweight(
+                    X=X,
+                    Y=Y,
+                    E=E,
+                    tau=tau,
+                    metric=metric,
+                    h=h,
+                    weighted=weighted,
+                    relative=relative,
+                    verbose=False
+                )
+                results.append({
+                    'target_var': col,
+                    'positive': causality["Positive Causality"].values[0],
+                    'negative': causality["Negative Causality"].values[0],
+                    'dark': causality["Dark Causality"].values[0],
+                    'total': causality["Total Causality"].values[0]
+                })
+
+        result_df = pd.DataFrame(results).sort_values(by='total', ascending=False).reset_index(drop=True)
+
+        if plot:
+            # Plot positive, negative, and dark bars
+            fig, ax = plt.subplots(figsize=(10, 6))
+            bar_width = 0.25
+            x = np.arange(len(result_df))
+
+            ax.bar(x - bar_width, result_df["positive"], bar_width, label='Positive', color='green')
+            ax.bar(x, result_df["negative"], bar_width, label='Negative', color='red')
+            ax.bar(x + bar_width, result_df["dark"], bar_width, label='Dark', color='gray')
+
+            ax.set_xticks(x)
+            ax.set_xticklabels(result_df["target_var"], rotation=45)
+            ax.set_ylabel("Causality Score")
+            ax.set_title("Pattern Causality: Univariate X → Multivariate Y")
+            ax.legend()
+            plt.tight_layout()
+            plt.show()
+
+        return result_df
+
     def to_matrix(self, flat_df: pd.DataFrame) -> Dict[str, pd.DataFrame]:
         """Convert flattened causality results to matrix format
         

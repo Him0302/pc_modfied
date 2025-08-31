@@ -13,6 +13,38 @@ class TestAdvancedFunctionality(unittest.TestCase):
         cls.Y = cls.data["AAO"].values
         cls.pc = pattern_causality(verbose=False)
 
+    def test_pc_uni_multivariate(self):
+        """Test pc_uni_multivariate functionality"""
+        # Drop Date column and get multivariate part excluding X (NAO)
+        dataset_mv = self.data.drop(columns=["Date", "NAO"])
+        X = self.data["NAO"].values
+
+        results = self.pc.pc_uni_multivariate(
+            X=X,
+            Y_multi=dataset_mv,
+            E=3,
+            tau=1,
+            metric="euclidean",
+            h=1,
+            weighted=False,
+            relative=True,
+            plot=False,
+            verbose=False
+        )
+
+        self.assertIsInstance(results, pd.DataFrame)
+        self.assertTrue("target_var" in results.columns)
+        self.assertTrue("positive" in results.columns)
+        self.assertTrue("negative" in results.columns)
+        self.assertTrue("dark" in results.columns)
+        self.assertTrue("total" in results.columns)
+
+        # Ensure the number of results matches number of variables compared against
+        self.assertEqual(len(results), dataset_mv.shape[1])
+
+        # Ensure some causality is detected (not all zeros or NaNs)
+        self.assertTrue((results["total"].fillna(0) > 0).any())
+
     def test_pc_matrix(self):
         """Test pc_matrix functionality"""
         results = self.pc.pc_matrix(
